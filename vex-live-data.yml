@@ -1,0 +1,46 @@
+name: VEX live data
+
+# Starts every hour (and whenever you press "Run workflow").
+# Each run refreshes the results every 30 seconds for about 58 minutes,
+# then the next hourly run takes over. No AI is involved.
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: vex-live-data
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 62
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh results every 30 seconds
+        env:
+          VEX_TOKEN: ${{ secrets.VEX_TOKEN }}
+        run: |
+          # Stop automatically after the event (8 pm Mon 7 Dec 2026, Sydney time)
+          if [ "$(date -u +%s)" -gt "$(date -u -d '2026-12-07T09:00:00Z' +%s)" ]; then
+            echo "Event finished - nothing to do."; exit 0
+          fi
+          git config user.name "vex-live-data"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p /tmp/live
+          end=$(( $(date +%s) + 57*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            if python3 scripts/fetch_vex.py /tmp/live/data.json; then
+              cd /tmp/live
+              rm -rf .git && git init -q -b live-data
+              git add data.json && git -c user.name=vex-live-data -c user.email=actions@users.noreply.github.com commit -q -m "Live VEX results $(date -u +%H:%M:%S)"
+              git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live-data || echo "push failed"
+              cd "$GITHUB_WORKSPACE"
+            fi
+            sleep 30
+          done
