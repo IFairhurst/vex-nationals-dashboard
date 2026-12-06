@@ -12,7 +12,7 @@ EVENT_CACHE = {}
 
 
 def get(path):
-    req = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/json"})
+    req = urllib.request.Request(API + path, headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/json", "User-Agent": "Mozilla/5.0 (Knox VEX Nationals dashboard)"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.load(r)
 
